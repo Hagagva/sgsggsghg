@@ -47,7 +47,7 @@ jobs:
               with open(path, "w", encoding="utf-8") as f:
                   f.write(new_content)
 
-          # 2. إصلاح lib/m3u_parser.dart (إضافة dart:convert واستبدال LineSplitter)
+          # 2. إصلاح lib/m3u_parser.dart
           if os.path.exists("lib/m3u_parser.dart"):
               with open("lib/m3u_parser.dart", "r", encoding="utf-8") as f:
                   c = f.read()
@@ -56,7 +56,7 @@ jobs:
               with open("lib/m3u_parser.dart", "w", encoding="utf-8") as f:
                   f.write(c)
 
-          # 3. إصلاح lib/api_client.dart (استبدال Duration.clamp)
+          # 3. إصلاح lib/api_client.dart
           if os.path.exists("lib/api_client.dart"):
               with open("lib/api_client.dart", "r", encoding="utf-8") as f:
                   c = f.read()
@@ -67,7 +67,7 @@ jobs:
               with open("lib/api_client.dart", "w", encoding="utf-8") as f:
                   f.write(c)
 
-          # 4. إصلاح lib/player_screen.dart بدقة (seekBy وحذف errorBuilder بعدّ الأقواس)
+          # 4. إصلاح lib/player_screen.dart بدقة كاملة
           if os.path.exists("lib/player_screen.dart"):
               with open("lib/player_screen.dart", "r", encoding="utf-8") as f:
                   c = f.read()
@@ -79,41 +79,43 @@ jobs:
                   "player.seekBy(const Duration(seconds: 30))",
                   "player.seek(player.state.position + const Duration(seconds: 30))"
               )
-              # حذف errorBuilder: (...) => Center(...), بدقة عبر تتبع الأقواس
+              # حذف errorBuilder: (...) => Center(...), بالكامل
               marker = "errorBuilder:"
               idx = c.find(marker)
               if idx != -1:
                   i = idx + len(marker)
+                  # تخطي أقواس المعاملات (context, message)
+                  depth = 0
+                  while i < len(c):
+                      if c[i] == "(":
+                          depth += 1
+                      elif c[i] == ")":
+                          depth -= 1
+                          if depth == 0:
+                              i += 1
+                              break
+                      i += 1
+                  # تخطي المسافات و =>
+                  while i < len(c) and c[i] in " \t\r\n=>":
+                      i += 1
+                  # الآن تخطي Center(...) بالكامل عبر عدّ الأقواس
                   depth = 0
                   started = False
                   while i < len(c):
-                      ch = c[i]
-                      if ch == "(":
+                      if c[i] == "(":
                           depth += 1
                           started = True
-                      elif ch == ")":
+                      elif c[i] == ")":
                           depth -= 1
                           if started and depth == 0:
                               i += 1
-                              # تخطي المسافات والفاصلة إن وجدت
-                              while i < len(c) and c[i] in " \t\r\n,":
-                                  if c[i] == ",":
-                                      i += 1
-                                      break
-                                  i += 1
                               break
                       i += 1
-                  # في حال كان => Center(...)
-                  if "Center" in c[idx:i+50] and depth > 0:
-                      while i < len(c):
-                          if c[i] == "(":
-                              depth += 1
-                          elif c[i] == ")":
-                              depth -= 1
-                              if depth == 0:
-                                  i += 1
-                                  break
-                          i += 1
+                  # تخطي الفاصلة التي بعد Center(...) إن وجدت
+                  while i < len(c) and c[i] in " \t\r\n":
+                      i += 1
+                  if i < len(c) and c[i] == ",":
+                      i += 1
                   c = c[:idx] + c[i:]
               with open("lib/player_screen.dart", "w", encoding="utf-8") as f:
                   f.write(c)
