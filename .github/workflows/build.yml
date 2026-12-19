@@ -29,9 +29,24 @@ jobs:
           mkdir -p lib
           # نقل ملفات dart إلى مجلد lib
           mv *.dart lib/ 2>/dev/null || true
-          # إذا كان ملف main.dart يحتوي على استيراد من مجلدات فرعية، هذا يضمن وجوده
-          ls -la lib/
-          # إنشاء ملفات أندرويد الناقصة (مثل build.gradle و AndroidManifest)
+          # إصلاح مسارات الـ import داخل كل ملفات dart لتطابق وجودها مباشرة في lib/
+          python3 -c '
+          import glob, os, re
+          files = {os.path.basename(p) for p in glob.glob("lib/*.dart")}
+          for path in glob.glob("lib/*.dart"):
+              with open(path, "r", encoding="utf-8") as f:
+                  content = f.read()
+              def repl(m):
+                  quote, target = m.group(1), m.group(2)
+                  base = os.path.basename(target)
+                  if base in files:
+                      return f"import {quote}{base}{quote}"
+                  return m.group(0)
+              new_content = re.sub(r"import\s+([\"\x27])([^\"\x27]+\.dart)\1", repl, content)
+              with open(path, "w", encoding="utf-8") as f:
+                  f.write(new_content)
+          '
+          # إنشاء ملفات أندرويد الناقصة
           flutter create --platforms=android --org com.example.dramalive .
 
       - name: Get dependencies
