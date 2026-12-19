@@ -47,11 +47,12 @@ jobs:
               with open(path, "w", encoding="utf-8") as f:
                   f.write(new_content)
 
-          # 2. إصلاح lib/m3u_parser.dart (إزالة const من LineSplitter)
+          # 2. إصلاح lib/m3u_parser.dart (إضافة dart:convert واستبدال LineSplitter)
           if os.path.exists("lib/m3u_parser.dart"):
               with open("lib/m3u_parser.dart", "r", encoding="utf-8") as f:
                   c = f.read()
-              c = c.replace("const LineSplitter()", "LineSplitter()")
+              c = c.replace("const LineSplitter().convert(body)", "body.split(RegExp(r\"\\r?\\n\"))")
+              c = c.replace("LineSplitter().convert(body)", "body.split(RegExp(r\"\\r?\\n\"))")
               with open("lib/m3u_parser.dart", "w", encoding="utf-8") as f:
                   f.write(c)
 
@@ -66,7 +67,7 @@ jobs:
               with open("lib/api_client.dart", "w", encoding="utf-8") as f:
                   f.write(c)
 
-          # 4. إصلاح lib/player_screen.dart (seekBy و errorBuilder)
+          # 4. إصلاح lib/player_screen.dart بدقة (seekBy وحذف errorBuilder بعدّ الأقواس)
           if os.path.exists("lib/player_screen.dart"):
               with open("lib/player_screen.dart", "r", encoding="utf-8") as f:
                   c = f.read()
@@ -78,8 +79,42 @@ jobs:
                   "player.seekBy(const Duration(seconds: 30))",
                   "player.seek(player.state.position + const Duration(seconds: 30))"
               )
-              # إزالة errorBuilder من Video إذا وجد
-              c = re.sub(r"errorBuilder\s*:\s*\([^)]*\)\s*=>\s*Center\s*\([^;]*?\),\s*", "", c, flags=re.DOTALL)
+              # حذف errorBuilder: (...) => Center(...), بدقة عبر تتبع الأقواس
+              marker = "errorBuilder:"
+              idx = c.find(marker)
+              if idx != -1:
+                  i = idx + len(marker)
+                  depth = 0
+                  started = False
+                  while i < len(c):
+                      ch = c[i]
+                      if ch == "(":
+                          depth += 1
+                          started = True
+                      elif ch == ")":
+                          depth -= 1
+                          if started and depth == 0:
+                              i += 1
+                              # تخطي المسافات والفاصلة إن وجدت
+                              while i < len(c) and c[i] in " \t\r\n,":
+                                  if c[i] == ",":
+                                      i += 1
+                                      break
+                                  i += 1
+                              break
+                      i += 1
+                  # في حال كان => Center(...)
+                  if "Center" in c[idx:i+50] and depth > 0:
+                      while i < len(c):
+                          if c[i] == "(":
+                              depth += 1
+                          elif c[i] == ")":
+                              depth -= 1
+                              if depth == 0:
+                                  i += 1
+                                  break
+                          i += 1
+                  c = c[:idx] + c[i:]
               with open("lib/player_screen.dart", "w", encoding="utf-8") as f:
                   f.write(c)
           '
