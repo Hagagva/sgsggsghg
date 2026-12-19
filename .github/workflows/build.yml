@@ -24,6 +24,16 @@ jobs:
         with:
           channel: 'stable'
 
+      - name: Fix project structure
+        run: |
+          mkdir -p lib
+          # نقل ملفات dart إلى مجلد lib
+          mv *.dart lib/ 2>/dev/null || true
+          # إذا كان ملف main.dart يحتوي على استيراد من مجلدات فرعية، هذا يضمن وجوده
+          ls -la lib/
+          # إنشاء ملفات أندرويد الناقصة (مثل build.gradle و AndroidManifest)
+          flutter create --platforms=android --org com.example.dramalive .
+
       - name: Get dependencies
         run: flutter pub get
 
@@ -33,5 +43,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: app-release
+          name: dramalive-replica-apk
           path: build/app/outputs/flutter-apk/app-release.apk
